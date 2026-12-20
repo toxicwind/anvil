@@ -1,40 +1,32 @@
-# anvil — forge pen product registry
+# anvil
 
-Per-pen product enable/disable + alias resolution over each pen's
-`products.registry.json` (`{products: {<name>: {enabled, aliases}}}`).
-CLI and library in one file: `bin/anvil.ts` (Bun/TypeScript, no deps).
+Mutating per-pen product registry CLI and library (`bin/anvil.ts`, Bun/TypeScript, zero dependencies). Reads and writes `<pens>/<pen>/products.registry.json` (`{ "products": { "<name>": { "enabled": boolean, "aliases": string[] } } }`).
 
-Extracted 2026-12-14 from the `forge` pen into its own private repo
-(`toxicwind/anvil`), boundary-only `git init` in place — paths unchanged.
-This README was authored at extraction from the code (the tree had none).
-At extraction, `setEnabled` was defined (it was called by `enable`/`disable`
-but never defined — those commands would have thrown `ReferenceError`).
-
-## CLI
+## What It Does
 
 ```bash
-bun run bin/anvil.ts list    <pen>                 # products + enabled + aliases
-bun run bin/anvil.ts enable  <pen> <product>
-bun run bin/anvil.ts disable <pen> <product>
-bun run bin/anvil.ts alias   <pen> <product> <a...>  # add aliases
-bun run bin/anvil.ts resolve <pen> <token>         # token -> canonical product
+bun run bin/anvil.ts list    <pen>                    # list products, enabled state, and aliases
+bun run bin/anvil.ts enable  <pen> <product>          # set enabled=true in products.registry.json
+bun run bin/anvil.ts disable <pen> <product>          # set enabled=false in products.registry.json
+bun run bin/anvil.ts alias   <pen> <product> <a...>   # add aliases (registry-only entries allowed)
+bun run bin/anvil.ts resolve <pen> <token>            # resolve canonical, alias, or Levenshtein <= 2 typo
 ```
 
-`<pen>` is a directory name under the pens root (found by walking up from
-this file to the ancestor named `pens`). Registry path:
-`<pens>/<pen>/products.registry.json`.
+Library exports from `bin/anvil.ts`:
+- `registryPath(pen)`, `loadRegistry(pen)`, `saveRegistry(pen, registry)`
+- `seedRegistry(pen)` — seeds missing dirs from `<pens>/<pen>/product/` (legacy `products/` honored) and writes `products.registry.json`
+- `addAliases(pen, product, aliases)` — adds aliases; creates registry-only entries (`enabled: false`) when no product directory exists
+- `setEnabled(pen, product, enabled)` — toggles enabled state
+- `resolveProduct(pen, token)` — returns `{ product, via: "canonical" | "alias" } | null`
 
-## Library
+## What It Does NOT Do
 
-- `registryPath(pen)` / `loadRegistry(pen)` / `saveRegistry(pen, registry)`
-- `seedRegistry(pen)` — auto-seed from the pen's `product/` dir (legacy
-  `products/` honoured): unregistered dirs enter enabled with no aliases.
-- `addAliases(pen, product, aliases)` — registry-only entries allowed
-  (daemons/binaries like rig/hephaistos have no product dir but their
-  aliases must still resolve).
-- `setEnabled(pen, product, enabled)`
-- `resolveProduct(pen, token)` → `{product, via: canonical|alias} | null`:
-  exact canonical, then case-insensitive alias, then Levenshtein ≤ 2 typo
-  tolerance against names + aliases.
+- Does **not** provide read-only `pens` topology, port collision scans, SSOT verification, broken-bin checks, or repo census — use `control-plane/product/fabric`.
+- Does **not** scaffold, move, or delete pen/product directories — use `control-plane/product/stamp`.
+- Does **not** probe live daemons or Tailscale Serve/Funnel drift — use `control-plane/product/osprey`.
 
-Consumers: pensctl/agents resolve aliases through `resolveProduct()`.
+## Limitations & Dependencies
+
+- Runtime: Bun/TypeScript, no external dependencies.
+- `pens/` root is discovered by walking upward from `bin/anvil.ts` to the ancestor named `pens` (throws if moved outside `pens/`).
+- Every CLI verb (`list`, `enable`, `disable`, `alias`, `resolve`) calls `seedRegistry(pen)`, which **writes** `products.registry.json` as a side effect.
