@@ -1,3 +1,5 @@
-# Fleet scaffold. Replace with real targets for this product.
+# Package marker only. The fleet-scaffold filegroup(name = "src", srcs = glob(["**"]))
+# was removed 2026-12-21: glob ** swallows node_modules, nested repos and
+# runtime state. Add real targets here when this product gains a bazel build
+# (see MODULE.bazel TODO); until then this keeps // a valid empty package.
 package(default_visibility = ["//visibility:public"])
-filegroup(name = "src", srcs = glob(["**"]))
